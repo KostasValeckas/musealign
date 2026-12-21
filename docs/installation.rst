@@ -152,7 +152,10 @@ and the commands:
 
 * ``musealign-hybrid`` - :ref:`hybrid run <hybrid>`,
 * ``musealign-single`` - :ref:`single method run <run>`,
-* ``musealign-manual`` - manual alignment of one exposure.
+* ``musealign-review``, ``musealign-manual`` and ``musealign-mosaic-blink`` -
+  :ref:`checking the results by eye <visual_check>` (all exposures of a run, one
+  exposure, and the mosaic of the whole observation, blinking against the
+  reference).
 
 After the installation is complete, you can check that everything is in place by
 running:

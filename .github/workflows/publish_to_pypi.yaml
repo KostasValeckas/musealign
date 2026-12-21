@@ -73,6 +73,8 @@ jobs:
           /tmp/clean/bin/musealign-hybrid --help > /dev/null
           /tmp/clean/bin/musealign-single --help > /dev/null
           /tmp/clean/bin/musealign-manual --help > /dev/null
+          /tmp/clean/bin/musealign-review --help > /dev/null
+          /tmp/clean/bin/musealign-mosaic-blink --help > /dev/null
 
       - name: Store the distribution
         uses: actions/upload-artifact@v4

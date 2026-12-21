@@ -22,7 +22,9 @@ def test_pipeline_can_import():
     assert hasattr(pipeline, "AlignmentPipeline")
 
 
-@pytest.mark.parametrize("module", ["hybrid_pipeline", "run", "manual_alignment"])
+@pytest.mark.parametrize(
+    "module", ["hybrid_pipeline", "run", "manual_alignment", "review", "mosaic_blink"]
+)
 def test_command_entry_points(module):
     """The modules of the commands (setup.cfg, console_scripts) define main()."""
     imported = importlib.import_module(f"{PACKAGE}.{module}")

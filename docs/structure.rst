@@ -40,6 +40,30 @@ control it.
    dithers
    output
 
+Checking the results by eye
+---------------------------
+
+Interactive commands that blink the results of a finished run against the
+reference (see :ref:`checking the results by eye <visual_check>`). They never
+change the output tables.
+
+.. list-table:: Interactive checks
+    :header-rows: 1
+
+    * - Command
+      - Products
+    * - :ref:`musealign-review <review>`
+      - none (optional: manual results as for ``musealign-manual``)
+    * - :ref:`musealign-manual <manual>`
+      - ``manual_alignment/Manual_<exposure>_alignment_output_table.fits`` and its difference image (on Save)
+    * - :ref:`musealign-mosaic-blink <mosaic_blink>`
+      - none
+
+.. toctree::
+   :maxdepth: 1
+
+   visual_check
+
 Tools in ``dev``
 ----------------
 

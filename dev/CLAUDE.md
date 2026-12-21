@@ -28,12 +28,14 @@ composition of transforms to recover failed alignments).
 
 The code is the package `musealign/` (installable with pip,
 `setup.cfg`; internal imports are absolute: `from musealign.X
-import ...`). Its three entry points are commands (`console_scripts`), each
+import ...`). Its five entry points are commands (`console_scripts`), each
 calling `main()` of its module:
 
 - `musealign-single` -> `run.py`
 - `musealign-hybrid` -> `hybrid_pipeline.py`
 - `musealign-manual` -> `manual_alignment.py`
+- `musealign-review` -> `review.py`
+- `musealign-mosaic-blink` -> `mosaic_blink.py`
 
 Modules (in `musealign/`):
 
@@ -63,7 +65,21 @@ Modules (in `musealign/`):
   FLUX_SCALE / BACKGROUND fit, WFI unit fix.
 - `IO.py`, `filters.py`, `stats.py`, `logger.py` - I/O, filters,
   robust statistics / ternary search, logging and run environment.
-- `manual_alignment.py` - interactive manual alignment of one exposure.
+- `manual_alignment.py` - interactive manual alignment of one exposure: one
+  panel blinks the reference against the shifted exposure, sliders set tx / ty /
+  rot (or typed into the fields next to them). The display is deliberately
+  lower quality for speed (one bilinear `affine_transform`, optional binning
+  `DISPLAY_BIN`, now 1; blitting: a full redraw takes ~100 ms); Save uses the full frames and writes only a one-exposure table
+  (quality MANUAL, no errors) and a difference image to
+  `<output_dir>/manual_alignment`. It must never change the output tables of
+  the run. Grid (`g`, `--grid`, `GRID_STYLE`): a blitted LineCollection at the
+  axis ticks, updated in `_on_draw` (the mosaic blink uses `ax.grid`).
+- `review.py` - flips through all exposures of a run in the window of
+  `manual_alignment.py` (`RunReviewWindow`, `load_exposure`), starting from the
+  output table; pointings prepared once with `prepare_pointing` (reference read
+  once), exposures without data on the pointing grid are skipped.
+- `mosaic_blink.py` - viewer: blinks `mosaic_<name>.fits` (`mosaic.py`) against
+  the reference, with the original or the aligned WCS. Reads only, writes nothing.
 - `mosaic.py` - mosaic QA at the end of a run (`AlignmentPipeline(mosaic_QA=True)`,
   off for the methods of a hybrid run, which makes it for the hybrid table): all
   exposures with a result on one north-up grid with the original and with the
@@ -258,7 +274,7 @@ musealign-single CONFIG.json REFERENCE.fits --input_dir DIR --output_dir OUT --m
   status at sub-optimal (science and dither links; errors at least the method's
   own). New methods can use the same flag.
 - **OpticalFlow control-shift check** is a sanity gate with the tolerance of
-  `fail_threshold` (set by the pipeline / manual tool on `control_tolerance`), not
+  `fail_threshold` (set by the pipeline on `control_tolerance`), not
   a precision requirement; precision is graded by the round trip only.
 - **Errors come from the round trip**: a pair measured in both directions is
   reported as the mean of forward and inverted reverse, errors = half their

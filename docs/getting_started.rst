@@ -41,6 +41,15 @@ or, with a single :ref:`alignment method <methods>`, the :ref:`single method run
         --input_dir ../MUSE/ --output_dir NGC1365_FFT --method FFT
 
 The results are written to the output directory, see :ref:`output <output>`.
+To check them by eye, blink every exposure and the mosaic of the whole
+observation against the reference:
+
+.. code-block:: bash
+
+    musealign-review NGC1365_HYBRID NGC1365.json
+    musealign-mosaic-blink NGC1365_HYBRID
+
+(see :ref:`checking the results by eye <visual_check>`).
 
 An overview of all the procedures and their products is given in
 :ref:`structure <structure>`.

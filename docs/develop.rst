@@ -39,8 +39,10 @@ three layers: the entry points, one generic pipeline class, and interchangeable
 The entry points are installed as commands (``console_scripts`` in
 ``setup.cfg``), each calling the ``main()`` function of its module:
 ``musealign-single`` (``run.py``),
-``musealign-hybrid`` (``hybrid_pipeline.py``) and
-``musealign-manual`` (``manual_alignment.py``). For
+``musealign-hybrid`` (``hybrid_pipeline.py``),
+``musealign-manual`` (``manual_alignment.py``),
+``musealign-review`` (``review.py``) and
+``musealign-mosaic-blink`` (``mosaic_blink.py``). For
 development, install the package in editable mode (``pip install -e .`` from the
 repository root), so changes to the code are used by the commands right away.
 
@@ -53,7 +55,15 @@ repository root), so changes to the code are used by the commands right away.
   merges their :ref:`output tables <output>` into ``Hybrid_alignment_output_table.fits``.
 * ``manual_alignment.py`` is an interactive tool to align one exposure by hand,
   set up from the output of a run so that its offsets follow the same convention
-  as the output table.
+  as the output table. It blinks the reference against the shifted exposure, and
+  saves a one-exposure table; the output tables of the run are never changed.
+* ``review.py`` (``musealign-review``) flips through all exposures of a run in
+  the window of ``manual_alignment.py``, each starting from its result in the
+  output table. The exposures of a pointing are prepared together
+  (``manual_alignment.prepare_pointing``) when first shown.
+* ``mosaic_blink.py`` (``musealign-mosaic-blink``) blinks the :ref:`mosaic
+  <mosaic_qa>` of a finished run against the reference, with the original or the
+  aligned WCS. It only reads ``mosaic_{method}.fits``.
 * ``_vendor/spacepylot/`` is a bundled copy of a `fork of spacepylot
   <https://github.com/KostasValeckas/spacepylot>`_ (MIT license; not on PyPI),
   whose TV-L1 optical flow field is used by ``OpticalFlow``. Changes to it are

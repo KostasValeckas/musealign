@@ -243,6 +243,10 @@ only) to ``final_difference_images``:
   ``REFERENCE`` (the reference on the mosaic grid, in its own unit) and
   ``NEXP_AFTER`` (number of exposures per pixel), for a closer look in e.g. DS9.
 
+To check the alignment by eye, blink the mosaic against the reference with
+``musealign-mosaic-blink`` (see :ref:`checking the results by eye
+<mosaic_blink>`).
+
 Details:
 
 * The grid is north up (TAN, the MUSE pixel scale) and covers all exposures;

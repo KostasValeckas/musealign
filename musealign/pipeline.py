@@ -46,8 +46,6 @@ from musealign.geometry import (
     compose_transformations,
     matrix_to_parameters,
     inverse_transformation,
-    detector_translation_to_sky_translation,
-    detector_errors_to_sky_errors,
     sky_translation_to_detector_translation,
     reproject_dithers,
     remove_nan_edges_dithers,
