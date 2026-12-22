@@ -55,6 +55,15 @@ output table. Exposures without a result start from the median of their
 pointing. The line at the bottom gives the position in the run and the quality
 and method of the result in the table.
 
+.. figure:: pictures/visual_check_review.gif
+    :width: 80%
+    :alt: musealign-review window, blinking
+
+    ``musealign-review`` on NGC1365 (exposure 1 of 56) with the grid on: the
+    exposure, shifted by its result in the ``Hybrid`` table, blinks against the
+    reference. Below the image: the sliders and value fields, the buttons, and
+    the position in the run with the quality of the result.
+
 The left / right arrow keys (or the buttons) go to the previous / next exposure.
 The exposures of a pointing are prepared together the first time one of them is
 shown (a second or two); flipping within a pointing is then immediate.
@@ -81,6 +90,14 @@ does (without it, the exposure is shown in its own frame). Further options:
 
 The window (the same as in ``musealign-review``) shows the exposure blinking
 against the reference, shifted by the current values:
+
+.. figure:: pictures/visual_check_manual.png
+    :width: 80%
+    :alt: musealign-manual window
+
+    ``musealign-manual`` on dither 2 of NGC3596 pointing 4, started from the
+    ``Hybrid`` table, with the grid on.
+
 
 * The sliders set ``tx``, ``ty`` (pixels) and the rotation ``rot`` (degrees),
   in the internal :ref:`convention <rotation_convention>` of the pipeline. A
@@ -118,6 +135,21 @@ the mosaic has data. Switch between the mosaic with the original and with the
 aligned WCS (``w`` or the buttons) to see the improvement; the title gives the
 NCC with the reference for both. The view starts zoomed to the area with data;
 zoom and pan with the toolbar. Nothing is written.
+
+.. figure:: pictures/visual_check_mosaic.png
+    :width: 100%
+    :alt: musealign-mosaic-blink window
+
+    ``musealign-mosaic-blink`` on the hybrid mosaic of NGC1365 (54 exposures):
+    the start view, with the NCC for both WCSs in the title.
+
+.. figure:: pictures/visual_check_mosaic_blink.gif
+    :width: 100%
+    :alt: musealign-mosaic-blink, original and aligned WCS
+
+    The same, zoomed in on a spiral arm: first two blinks with the original
+    WCS (the mosaic jumps against the reference), then two with the aligned WCS
+    (it stays in place).
 
 Keys
 ----

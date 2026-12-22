@@ -1101,7 +1101,7 @@ class ManualAlignmentWindow:
         self.status_text.set_text(
             (f"{self.info}\n" if self.info else "")
             + f"Initial guess: {self.guess_source} ({self.guess[0]:.3f}, "
-            f"{self.guess[1]:.3f}, {self.guess[2]:.4f}).   Blink "
+            f"{self.guess[1]:.3f}, {self.guess[2]:.4f}).\nBlink "
             f"{self.blink_timer.interval} ms: "
             f"space pauses, 'b' flips, '[' ']' slower / faster, 'g' grid.   Type a "
             f"value in a field and press Enter."
