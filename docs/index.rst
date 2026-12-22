@@ -1,3 +1,6 @@
+.. meta::
+   :google-site-verification: uX_95wgVR76CfQ-fcazbfslSrzt1_pffYlrqOeqvuPU
+
 .. _index:
 
 musealign's documentation page
@@ -61,3 +64,4 @@ programme 1100.B-0651. See ``dev/NGC1365_short/README.md``.
    api
    develop
    contact
+
