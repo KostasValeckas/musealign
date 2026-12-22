@@ -224,7 +224,7 @@ class AligmentMethod(ABC):
             (the direct fit for FFT); if that fails, the initial guess, and
             without one, the first translation measured in the scan. The room
             is then
-            max(`scan_max_shift`, max(|tx|, |ty|) + `scan_shift_slack`), the
+            ``max(scan_max_shift, max(|tx|, |ty|) + scan_shift_slack)``, the
             same window for every angle of the scan.
 
         ternary_eps : float
@@ -3428,7 +3428,9 @@ class PointSources(AligmentMethod):
         QA_path=None,
     ):
         """
-        Parameters (matching: see astroalign; outlier rejection below)
+        Matching parameters: see astroalign; outlier rejection below.
+
+        Parameters
         ----------
         NUM_NEAREST_NEIGHBOURS : int
             astroalign NUM_NEAREST_NEIGHBORS (default 5, the astroalign

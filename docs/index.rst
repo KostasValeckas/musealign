@@ -58,5 +58,6 @@ programme 1100.B-0651. See ``dev/NGC1365_short/README.md``.
    worked_example
    structure
    known_limitations
+   api
    develop
    contact

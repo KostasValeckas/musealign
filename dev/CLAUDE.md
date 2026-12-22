@@ -142,10 +142,14 @@ musealign-single CONFIG.json REFERENCE.fits --input_dir DIR --output_dir OUT --m
   code. A pip-installed copy (no git checkout) logs the package version
   instead (`logger.log_run_environment`).
 - Write run outputs outside the repository (they are large and not tracked).
-- Docs: `pip install -r docs/requirements.txt`, then
-  `sphinx-build -b html docs <out_dir>`. The build should have no warnings. Pages
-  marked as drafts are excluded in `docs/conf.py` (`exclude_patterns`) and must not
-  be linked.
+- Docs: `pip install -e . -r docs/requirements.txt` (the package must be
+  installed: `docs/api.rst` uses autodoc), then
+  `sphinx-build -b html docs <out_dir>`. The build should have no warnings, also
+  from docstrings (napoleon reads numpy style, and the Google style `Args:` of
+  `AlignmentPipeline.__init__`); `|x|` in a docstring is a reST substitution, put
+  it in double backticks. Public classes / functions worth documenting go into
+  `docs/api.rst`. Pages marked as drafts are excluded in `docs/conf.py`
+  (`exclude_patterns`) and must not be linked.
 
 ## Coding conventions (follow the existing style)
 

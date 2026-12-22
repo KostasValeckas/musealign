@@ -21,15 +21,35 @@ project = "musealign"
 copyright = ""
 author = ""
 
-# The full version, including alpha/beta/rc tags
-release = ""
+# The full version, including alpha/beta/rc tags (of the installed package,
+# which the API reference documents)
+try:
+    import importlib.metadata
+
+    release = importlib.metadata.version("musealign")
+except Exception:
+    release = ""
+version = release
 
 # -- General configuration ---------------------------------------------------
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
-extensions = []
+extensions = [
+    "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
+    "sphinx.ext.viewcode",
+]
+
+# API reference (api.rst): numpy style docstrings (and the Google style "Args:"
+# of AlignmentPipeline), members in source order,
+# the class docstring and the __init__ docstring (the parameters) together
+napoleon_google_docstring = True
+napoleon_numpy_docstring = True
+autodoc_member_order = "bysource"
+autoclass_content = "both"
+autodoc_typehints = "none"
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]

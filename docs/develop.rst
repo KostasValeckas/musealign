@@ -121,7 +121,7 @@ The package is published on PyPI as ``musealign`` by the GitHub workflow
 
 * Every push and pull request builds the wheel and the source archive, checks
   them (``twine check``) and tests the wheel in a clean environment (import test,
-  the three commands). Nothing is published.
+  ``--help`` of the commands). Nothing is published.
 * **Dry run:** *Actions* → *Publish to PyPI* → *Run workflow*, with *testpypi*
   ticked, publishes the build of the chosen branch to TestPyPI (a version that is
   already there is skipped).
@@ -133,6 +133,23 @@ The package is published on PyPI as ``musealign`` by the GitHub workflow
 The wheel and the source archive only contain the package (``musealign/``); the
 ``dev/`` directory (including the worked example data), ``docs/`` and the run
 outputs are not part of it.
+
+Documentation
+-------------
+
+The documentation is built with Sphinx (``docs/``, published on Read the Docs).
+The :ref:`API reference <api>` is generated from the docstrings
+(``sphinx.ext.autodoc`` with ``napoleon``), so the package must be installed for
+the build (Read the Docs installs it, see ``.readthedocs.yaml``). Write docstrings
+in the numpy style; to document a new class or function, add it to
+``docs/api.rst``. To build locally, from the repository root:
+
+.. code-block:: bash
+
+    pip install -e . -r docs/requirements.txt
+    sphinx-build -b html docs docs/_build/html
+
+(``docs/_build`` is ignored by git.) The build should have no warnings.
 
 AI-driven development
 ---------------------
