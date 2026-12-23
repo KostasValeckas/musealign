@@ -95,7 +95,8 @@ inconsistent alignments have null values. ``ALIGNMENT_QUALITY`` is ``GOOD``,
 ``SUBOPTIMAL`` (round trip between ``--distance_threshold`` and
 ``--fail_threshold``: use with care, the QA plots carry a warning) or ``NONE`` (no
 result); ``ROUNDTRIP_DISTANCE`` is the round trip in pixels (for a composed result
-the largest round trip of the measurements it is built from). With
+the round trip of the composed chain, see :ref:`recovering failed alignments
+<recovering_alignments>`). With
 ``--scale-ref`` there are two more columns, ``FLUX_SCALE`` and ``BACKGROUND`` (see
 :ref:`reference flux scaling <scale_ref>`; NaN without a result; in the hybrid table
 taken from the same method as the offsets).

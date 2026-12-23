@@ -200,6 +200,35 @@ def _roundtrip_distance(forward, reverse, points):
     return float(np.max(np.linalg.norm(back - pts, axis=1)))
 
 
+def _chain_roundtrip_distance(forward_chain, reverse_chain, centre, points):
+    """
+    Round trip of a composed alignment: max distance between the test points
+    and the points sent through `forward_chain` and then `reverse_chain`.
+
+    The chains are lists of measured (tx, ty, rot_deg), rotations about
+    `centre`, applied in order: the forward chain goes along the path (e.g.
+    ref -> k, k -> m, m -> i), the reverse chain back along it with the
+    reverse measurements (i -> m, m -> k, k -> ref). Both must be the raw
+    measurements of the two directions, not their mean: the mean of a pair
+    and its inverse always close exactly. For a chain of one measurement this
+    is `_roundtrip_distance`. Returns NaN if anything is non-finite (callers
+    treat NaN as inconsistent).
+    """
+    T = np.eye(3)
+
+    for params in list(forward_chain) + list(reverse_chain):
+        if params is None or not np.all(np.isfinite(params)):
+            return np.nan
+        T = compose_transformations(T, transformation_matrix(*params, centre))
+
+    # the test points are relative to the centre, the matrices act on pixels
+    pts = np.atleast_2d(np.asarray(points, dtype=float)) + np.asarray(
+        centre, dtype=float
+    )
+    back = pts @ T[:2, :2].T + T[:2, 2]
+    return float(np.max(np.linalg.norm(back - pts, axis=1)))
+
+
 def _shortest_direct_path(sources, goal, n, is_link):
     """
     Breadth-first search for the shortest path from any of `sources` to `goal`
@@ -791,9 +820,17 @@ class AlignmentPipeline:
         self.grid_angle = 0.0
 
         # forward / reverse round-trip distance (pixels) of every science
-        # result, per (pointing, dither); for a composed result the largest
-        # round trip of the measurements it is built from
+        # result, per (pointing, dither); for a composed result the round trip
+        # of the composed chain (`_chain_roundtrip_distance`)
         self.science_roundtrips = {}
+
+        # the raw measurements of the two directions, before they are averaged,
+        # for the round trip of composed results: (forward, reverse) per
+        # science result (pointing, dither), and (tx, ty, rot) of a -> b per
+        # dither alignment (pointing, a, b); only for pairs measured in both
+        # directions
+        self.science_raw_directions = {}
+        self.dither_raw_directions = {}
 
         # (rotation centre, pointing position) (x, y) on the common grid of
         # every exposure, per (pointing, dither), for the output table
@@ -1126,6 +1163,10 @@ class AlignmentPipeline:
         )
         roundtrips[a, b] = roundtrips[b, a] = distance
         status = self._roundtrip_status(distance)
+
+        # the raw directions, for the round trip of compositions through this pair
+        self.dither_raw_directions[(obs_name, a, b)] = forward
+        self.dither_raw_directions[(obs_name, b, a)] = reverse
 
         reasons = [
             self._dither_method_flags.get((obs_name, first, second))
@@ -1483,6 +1524,92 @@ class AlignmentPipeline:
         )
 
         return T, var
+
+    def _compose_dither_path(
+        self,
+        obs_name,
+        path,
+        success_table,
+        value_tables,
+        error_tables,
+        centre,
+        points,
+        anchor=None,
+    ):
+        """
+        Compose the direct dither links along `path` (dithers [a, ..., b]),
+        after `anchor` if given: the science result of path[0], as
+        ((tx, ty, rot), (tx_err, ty_err, rot_err), (raw forward, raw reverse)).
+
+        `value_tables` are the (x, y, rotation) and `error_tables` the
+        (x, y, rotation) error tables of the dither alignments.
+
+        Returns the transformation matrix, the variances (x, y, rotation: the
+        errors of the anchor and the links added in quadrature) and the round
+        trip of the composed chain at `points` (`_chain_roundtrip_distance`:
+        the raw measurements of every piece forward along the path, then the
+        raw reverse measurements back; NaN if one is missing).
+        """
+        x_table, y_table, rotation_table = value_tables
+        x_error_table, y_error_table, rotation_error_table = error_tables
+
+        T = np.eye(3)
+        # TODO: check if quadrature is the correct way to propagate errors for composed transformations
+        var = np.zeros(3)
+        forward_chain, anchor_reverse = [], []
+
+        if anchor is not None:
+            params, errors, (raw_forward, raw_reverse) = anchor
+            T = transformation_matrix(*params, centre)
+            var = np.array(errors, dtype=float) ** 2
+            forward_chain.append(raw_forward)
+            anchor_reverse.append(raw_reverse)
+
+        links = list(zip(path[:-1], path[1:]))
+
+        for a, b in links:
+            T_link, var_link = self._direct_dither_link(
+                a,
+                b,
+                success_table,
+                x_table,
+                y_table,
+                rotation_table,
+                x_error_table,
+                y_error_table,
+                rotation_error_table,
+                centre,
+            )
+            T = compose_transformations(T, T_link)
+            var = var + var_link
+            forward_chain.append(self.dither_raw_directions.get((obs_name, a, b)))
+
+        # back along the path: the reverse links in reverse order, then the
+        # reverse of the anchor
+        reverse_chain = [
+            self.dither_raw_directions.get((obs_name, b, a)) for a, b in reversed(links)
+        ] + anchor_reverse
+
+        distance = _chain_roundtrip_distance(
+            forward_chain, reverse_chain, centre, points
+        )
+
+        return T, var, distance
+
+    def _composed_status(self, distance, all_good):
+        """
+        Status of a composed result from the round trip of its chain: good
+        (0.5) if it is within `distance_threshold` and every piece is a good
+        measurement (`all_good`), sub-optimal (0.4) within `fail_threshold`,
+        else inconsistent (0.7, also for a NaN distance; not used).
+        """
+        status = self._roundtrip_status(distance)
+
+        if status == STATUS_OK and all_good:
+            return STATUS_COMPOSED
+        if status in (STATUS_OK, STATUS_SUBOPTIMAL):
+            return STATUS_COMPOSED_SUBOPTIMAL
+        return STATUS_INCONSISTENT
 
     @staticmethod
     def _empty_dither_tables(n_dithers, status=0.0):
@@ -2046,8 +2173,10 @@ class AlignmentPipeline:
 
         # Now we try to map out any missed paths: every pair that is not a
         # direct measurement is replaced by the shortest path through the direct
-        # measurements, through good links if possible (status 0.5), else also
-        # through sub-optimal ones (status 0.4)
+        # measurements, through good links if possible, else also through
+        # sub-optimal ones. The round trip of the composed chain (raw forward
+        # and reverse measurements) decides its status: good (0.5) only through
+        # good links, sub-optimal (0.4), or not used (`_composed_status`)
 
         def is_good_link(a, b):
             """True if dithers a and b are joined by a good direct measurement."""
@@ -2063,11 +2192,11 @@ class AlignmentPipeline:
                     continue
 
                 path = _shortest_direct_path([i], j, n_dithers, is_good_link)
-                composed_status = STATUS_COMPOSED
+                all_good = True
 
                 if path is None:
                     path = _shortest_direct_path([i], j, n_dithers, is_link)
-                    composed_status = STATUS_COMPOSED_SUBOPTIMAL
+                    all_good = False
 
                 if path is None:
                     self.logger.warning(
@@ -2075,25 +2204,26 @@ class AlignmentPipeline:
                     )
                     continue
 
-                T = np.eye(3)
-                # TODO: check if quadrature is the correct way to propagate errors for composed transformations
-                var = np.zeros(3)
+                T, var, distance = self._compose_dither_path(
+                    obs_name,
+                    path,
+                    succes_table,
+                    (x_return_table, y_return_table, rotation_return_table),
+                    (x_error_table, y_error_table, rotation_error_table),
+                    centre,
+                    _check_points(shape),
+                )
+                composed_status = self._composed_status(distance, all_good)
 
-                for a, b in zip(path[:-1], path[1:]):
-                    T_link, var_link = self._direct_dither_link(
-                        a,
-                        b,
-                        succes_table,
-                        x_return_table,
-                        y_return_table,
-                        rotation_return_table,
-                        x_error_table,
-                        y_error_table,
-                        rotation_error_table,
-                        centre,
+                if composed_status == STATUS_INCONSISTENT:
+                    self.logger.warning(
+                        f"Composed alignment from dither {i+1} to dither {j+1} "
+                        f"(path "
+                        + " -> ".join(str(k + 1) for k in path)
+                        + f") is inconsistent (round trip of the chain: "
+                        f"{distance:.3f} px > {self.fail_threshold} px). Not used."
                     )
-                    T = compose_transformations(T, T_link)
-                    var = var + var_link
+                    continue
 
                 (
                     x_return_table[i, j],
@@ -2108,9 +2238,7 @@ class AlignmentPipeline:
                 ) = np.sqrt(var)
 
                 succes_table[i, j] = composed_status
-                roundtrips[i, j] = max(
-                    roundtrips[a, b] for a, b in zip(path[:-1], path[1:])
-                )
+                roundtrips[i, j] = distance
 
                 intermediates = path[1:-1]
 
@@ -2609,6 +2737,10 @@ class AlignmentPipeline:
             status = self._roundtrip_status(distance)
             direction = "both"
 
+            # the raw directions, for the round trip of compositions from this
+            # dither (`_recover_science_alignments`)
+            self.science_raw_directions[(pointing, i)] = (forward, reverse)
+
             # the methods' own errors (used if the method flagged its result)
             method_errors = np.nanmax(
                 np.array(
@@ -2749,16 +2881,24 @@ class AlignmentPipeline:
         there is no limit on the number of intermediate dithers. Ties are
         broken by the lowest dither index.
 
-        1. A path from a good science alignment (1) through good dither links
-           (1) gives a good composed result (0.5); it also replaces a
-           sub-optimal direct result (0.9).
-        2. Otherwise a failed or inconsistent entry (0, 0.7) is composed
-           through any usable anchor (1, 0.9) and links (1, 0.9): sub-optimal
-           (0.4). A sub-optimal direct result is kept.
+        Two candidate paths are composed: the shortest from a good science
+        alignment (1) through good dither links (1), and the shortest from any
+        direct science alignment (1, 0.9) through any direct links (1, 0.9).
+        The round trip of every candidate is that of its chain: the raw
+        forward measurements of the anchor and the links along the path, then
+        the raw reverse measurements back (`_compose_dither_path`), with the
+        same thresholds as a direct result (`_composed_status`): good (0.5)
+        only if every piece is good, sub-optimal (0.4), or not used. The best
+        candidate (good before sub-optimal, then the smaller round trip)
 
-        The errors are propagated in quadrature from the round-trip errors of
-        the anchor and the links; the round trip of the composed result is
-        the largest of them (`science_roundtrips`).
+        1. replaces a failed or inconsistent entry (0, 0.7);
+        2. replaces a sub-optimal direct result (0.9) only if it is good, or
+           sub-optimal with a smaller round trip; otherwise the direct result
+           is kept.
+
+        The errors are propagated in quadrature from the errors of the anchor
+        and the links (`science_roundtrips` holds the round trip of the
+        chain).
 
         Direction convention:
             science_tables[pointing][i] : ref -> i
@@ -2767,7 +2907,6 @@ class AlignmentPipeline:
         """
         st = science_tables[pointing]
         pending = [i for i in range(n) if st[i][6] != STATUS_OK]
-        dither_roundtrips = self.dither_roundtrips.get(pointing)
 
         for i in pending:
             self.logger.warning(
@@ -2775,10 +2914,11 @@ class AlignmentPipeline:
                 f"(status {st[i][6]}). Attempting to recover..."
             )
 
-        # direct science alignments are the starting points (before any entry
-        # is replaced)
+        # direct science alignments are the starting points (as measured,
+        # before any entry is replaced)
         good_anchors = [k for k in range(n) if st[k][6] == STATUS_OK]
         anchors = [k for k in range(n) if st[k][6] in DIRECT_STATUSES]
+        direct = {k: st[k] for k in anchors}
 
         def is_good_link(a, b):
             """True if dithers a and b are joined by a good direct measurement."""
@@ -2788,68 +2928,109 @@ class AlignmentPipeline:
             """True if dithers a and b are joined by a good or sub-optimal direct measurement."""
             return self._is_direct_dither_link(success_table, a, b)
 
+        def rank(candidate):
+            """Sort key of a candidate composition: good first, then the smaller round trip."""
+            return (candidate["status"] != STATUS_COMPOSED, candidate["distance"])
+
         for i in list(pending):
             centre = _image_centre(dither_frame_arrays[i].shape)
-
-            path = _shortest_direct_path(
-                [k for k in good_anchors if k != i], i, n, is_good_link
-            )
-            status = STATUS_COMPOSED
-
-            if path is None and st[i][6] == STATUS_SUBOPTIMAL:
-                self.logger.info(
-                    f"Pointing {pointing}, dither {i+1}: no good composition, "
-                    f"keeping the sub-optimal direct alignment."
-                )
-                pending.remove(i)
-                continue
-
-            if path is None:
-                path = _shortest_direct_path(
-                    [k for k in anchors if k != i], i, n, is_link
-                )
-                status = STATUS_COMPOSED_SUBOPTIMAL
-
-            if path is None:
-                continue
-
-            k = path[0]
-            tx_k, ty_k, rot_k, xe_k, ye_k, re_k = st[k][:6]
-
-            T = transformation_matrix(tx_k, ty_k, rot_k, centre)
-            # TODO: check if quadrature is the correct way to propagate errors for composed transformations
-            var = np.array([xe_k, ye_k, re_k], dtype=float) ** 2
-            roundtrip = self.science_roundtrips.get((pointing, k), np.nan)
-
-            for a, b in zip(path[:-1], path[1:]):
-                T_link, var_link = self._direct_dither_link(
-                    a,
-                    b,
-                    success_table,
-                    x_table,
-                    y_table,
-                    rotation_table,
-                    x_error_table,
-                    y_error_table,
-                    rotation_error_table,
-                    centre,
-                )
-                T = compose_transformations(T, T_link)
-                var = var + var_link
-                if dither_roundtrips is not None:
-                    roundtrip = np.nanmax([roundtrip, dither_roundtrips[a, b]])
-
-            tx_c, ty_c, rot_c = matrix_to_parameters(T, centre)
-            via = f"dither {k + 1}" + "".join(
-                f" via dither {j + 1}" for j in path[1:-1]
-            )
-
+            points = _check_points(dither_frame_arrays[i].shape)
             replaced = st[i][6]
-            st[i] = (tx_c, ty_c, rot_c, *np.sqrt(var), status, True, via)
+
+            # the candidate paths: good anchor and links, or any direct ones
+            paths = []
+            for sources, link_test, all_good in (
+                (good_anchors, is_good_link, True),
+                (anchors, is_link, False),
+            ):
+                path = _shortest_direct_path(
+                    [k for k in sources if k != i], i, n, link_test
+                )
+                if path is not None and path not in [p for p, _ in paths]:
+                    paths.append((path, all_good))
+
+            candidates = []
+            for path, all_good in paths:
+                k = path[0]
+                T, var, distance = self._compose_dither_path(
+                    pointing,
+                    path,
+                    success_table,
+                    (x_table, y_table, rotation_table),
+                    (x_error_table, y_error_table, rotation_error_table),
+                    centre,
+                    points,
+                    anchor=(
+                        direct[k][:3],
+                        direct[k][3:6],
+                        self.science_raw_directions.get((pointing, k), (None, None)),
+                    ),
+                )
+                via = f"dither {k + 1}" + "".join(
+                    f" via dither {j + 1}" for j in path[1:-1]
+                )
+                status = self._composed_status(
+                    distance, all_good and direct[k][6] == STATUS_OK
+                )
+
+                if status == STATUS_INCONSISTENT:
+                    self.logger.warning(
+                        f"Pointing {pointing}, dither {i+1}: the composition from "
+                        f"{via} is inconsistent (round trip of the chain: "
+                        f"{distance:.3f} px > {self.fail_threshold} px). Not used."
+                    )
+                    continue
+
+                candidates.append(
+                    dict(
+                        path=path,
+                        via=via,
+                        T=T,
+                        var=var,
+                        distance=distance,
+                        status=status,
+                    )
+                )
+
+            if not candidates:
+                if replaced == STATUS_SUBOPTIMAL:
+                    self.logger.info(
+                        f"Pointing {pointing}, dither {i+1}: no usable composition, "
+                        f"keeping the sub-optimal direct alignment."
+                    )
+                    pending.remove(i)
+                continue
+
+            best = min(candidates, key=rank)
+
+            if replaced == STATUS_SUBOPTIMAL:
+                direct_distance = self.science_roundtrips.get((pointing, i), np.nan)
+                if best["status"] != STATUS_COMPOSED and not (
+                    best["distance"] < direct_distance
+                ):
+                    self.logger.info(
+                        f"Pointing {pointing}, dither {i+1}: keeping the sub-optimal "
+                        f"direct alignment (round trip {direct_distance:.3f} px); the "
+                        f"composition from {best['via']} is not better (sub-optimal, "
+                        f"round trip of the chain {best['distance']:.3f} px)."
+                    )
+                    pending.remove(i)
+                    continue
+
+            path, via, status, roundtrip = (
+                best["path"],
+                best["via"],
+                best["status"],
+                best["distance"],
+            )
+            k = path[0]
+            tx_c, ty_c, rot_c = matrix_to_parameters(best["T"], centre)
+
+            st[i] = (tx_c, ty_c, rot_c, *np.sqrt(best["var"]), status, True, via)
             self.science_roundtrips[(pointing, i)] = roundtrip
 
             # the reason of a sub-optimal composition (a flagged anchor gives
-            # its reason; else the round trip of the worst measurement tells)
+            # its reason; else the round trip of the chain tells)
             reason = None
             if status == STATUS_COMPOSED_SUBOPTIMAL:
                 anchor_reason = self.science_suboptimal_reasons.get((pointing, k))
@@ -2875,15 +3056,21 @@ class AlignmentPipeline:
             self.logger.info(
                 f"Recovered alignment for pointing {pointing}, dither {i+1} using {via} "
                 f"({len(path)} direct measurements, "
-                f"{'good' if status == STATUS_COMPOSED else 'sub-optimal'}"
+                f"{'good' if status == STATUS_COMPOSED else 'sub-optimal'}, round "
+                f"trip of the chain {roundtrip:.3f} px"
                 + (", replacing the sub-optimal direct alignment" if replaced == STATUS_SUBOPTIMAL else "")
                 + ")."
             )
             if status == STATUS_COMPOSED_SUBOPTIMAL:
                 self.logger.warning(
                     f"Pointing {pointing}, dither {i+1}: the composed alignment is "
-                    f"sub-optimal (built from a sub-optimal measurement, largest "
-                    f"round trip {roundtrip:.3f} px)."
+                    f"sub-optimal (round trip of the chain {roundtrip:.3f} px"
+                    + (
+                        ""
+                        if roundtrip > self.distance_threshold
+                        else ", built from a sub-optimal measurement"
+                    )
+                    + ")."
                 )
             pending.remove(i)
 

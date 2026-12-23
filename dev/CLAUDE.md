@@ -284,6 +284,12 @@ musealign-single CONFIG.json REFERENCE.fits --input_dir DIR --output_dir OUT --m
   reported as the mean of forward and inverted reverse, errors = half their
   difference (`_mean_of_directions`); the methods' own errors are not reported.
   Composed results add the round-trip errors of their links in quadrature.
+- **Composed round trips use the raw directions**: `_combine_dither_pair` and
+  `_science_forward_reverse` keep the unaveraged forward / reverse measurements
+  (`dither_raw_directions`, `science_raw_directions`); `_compose_dither_path`
+  sends the corners along the path with the forward ones and back with the
+  reverse ones (`_chain_roundtrip_distance`). Never use the averaged tables for
+  this: a mean and its inverse always close exactly (round trip 0).
 - **Sky conversion** happens only when the output table is written, with the WCS
   of the pointing grid (dither 1), in the output table convention (above); errors
   go through the WCS Jacobian.

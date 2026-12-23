@@ -62,6 +62,8 @@ method's own error estimates are used as a floor (the larger of the two) for res
 the method marks as sub-optimal itself, and always for ``PointSources``, whose two
 directions fit the same matched sources.
 
+.. _recovering_alignments:
+
 Recovering failed alignments
 ----------------------------
 
@@ -70,15 +72,31 @@ through direct measurements (reference -> dither k -> ... -> dither i). The path
 length is the number of direct measurements; a mirrored measurement (the inverse of
 the opposite direction) counts as direct, and there is no limit on the length.
 
-#. A path from a good science alignment through good dither links gives a good
-   composed result; it also replaces a sub-optimal direct result.
-#. Otherwise a failed alignment is composed through any usable science alignment
-   and dither links (also sub-optimal ones): the result is sub-optimal. A
-   sub-optimal direct result is kept.
+Two paths are composed: the shortest from a good science alignment through good
+dither links, and the shortest through any usable science alignment and dither
+links (also sub-optimal ones).
 
-The errors (from the round trips) of the science alignment and the links are added
-in quadrature; the round trip reported for a composed result is the largest round
-trip of the measurements it is built from.
+A composed result gets a round trip of its own, like a direct one: the four
+corners and the centre of the frame are sent along the path with the forward
+measurements of every piece, as measured (in the example below
+:math:`3 \to 4`, then :math:`4 \to 1`, then :math:`1 \to R`), and back with the
+reverse measurements (:math:`R \to 1`, :math:`1 \to 4`, :math:`4 \to 3`); the
+round trip is the largest
+distance of these points from where they started. The averaged values cannot be
+used for this: the average of a pair and its inverse always close exactly. Since
+the errors of the pieces add up along the chain, the round trip of a composition
+is usually larger than that of any of its pieces. The same thresholds apply: a
+composition is good if its round trip is within ``--distance_threshold`` and all
+its pieces are good, sub-optimal within ``--fail_threshold``, and not used
+beyond it. Of the two paths, the better one is used (good before sub-optimal,
+then the smaller round trip):
+
+#. it replaces a failed or inconsistent alignment;
+#. it replaces a sub-optimal direct result only if it is good, or sub-optimal
+   with a smaller round trip; otherwise the direct result is kept.
+
+The errors of the science alignment and the links (from their round trips) are
+added in quadrature.
 
 For example, if the alignment of dither 3 to the reference fails, but dither 3 is
 aligned to dither 4, dither 4 to dither 1, and dither 1 to the reference, then
@@ -195,9 +213,11 @@ The status codes in the tables and QA plots are:
       - direct measurement, sub-optimal (round trip up to ``--fail_threshold``),
         written with a warning
     * - 0.5
-      - composed (or mirrored) from good measurements
+      - composed (or mirrored) from good measurements, round trip of the chain up
+        to ``--distance_threshold``
     * - 0.4
-      - composed through a sub-optimal measurement, written with a warning
+      - composed through a sub-optimal measurement, or with a round trip of the
+        chain up to ``--fail_threshold``, written with a warning
     * - 0.7
       - inconsistent (round trip beyond ``--fail_threshold``, or only one direction
         worked) - never written to the output table (null values)

@@ -41,11 +41,11 @@ From the root of the repository (the output directory is created):
         --n_cores 8
 
 On a laptop (AMD Ryzen 5 3500U, 8 threads) the run takes ~8 minutes, depending on
-the load of the machine. In the run shown here: 39 s for the secondary method
-(``OpticalFlow``), 21 s for the tertiary (``PointSources``) and 6 min 47 s for the
+the load of the machine. In the run shown here: 40 s for the secondary method
+(``OpticalFlow``), 21 s for the tertiary (``PointSources``) and 7 min 26 s for the
 primary (``FFT`` with the :ref:`angle scan <angle_scan>`: the 8 science alignments,
 forward and reverse for every dither, in parallel, 2-3 min each, then 4 dither -
-dither alignments of ~50 s each). The peak memory reported in the logs is
+dither alignments of ~50 s each, one after the other). The peak memory reported in the logs is
 ~400-510 MB. With ``--n_cores 1`` (the default) the alignments run one after the
 other and the run takes ~15-20 minutes.
 
@@ -58,13 +58,13 @@ Trimmed (the date in the log names is the start time of the run):
 
     NGC1365_short_HYBRID/
         Hybrid_alignment_output_table.fits
-        aligment_log_2026-12-23_15-25-49.log
+        aligment_log_2026-12-23_15-48-36.log
         final_difference_images/
             difference_image_1_dither_{1,2,3,4}_final_FFT.webp
             difference_image_mosaic_Hybrid.webp, mosaic_Hybrid.fits
         secondary_OpticalFlow/
             OpticalFlow_alignment_output_table.fits
-            aligment_log_2026-12-23_15-18-02.log
+            aligment_log_2026-12-23_15-40-09.log
             {x,y,rotation}[_error]_dither_table_1_OpticalFlow.csv
             success_dither_table_1_OpticalFlow.csv
             run_manifest.json
@@ -76,7 +76,7 @@ Trimmed (the date in the log names is the start time of the run):
             ...                                   (as above, point_sources_* plots)
         primary_FFT/
             FFT_alignment_output_table.fits
-            aligment_log_2026-12-23_15-19-02.log
+            aligment_log_2026-12-23_15-41-10.log
             ...
             aligment_QA/
                 combined/1_combined_QA_FFT.webp
@@ -98,17 +98,17 @@ final table. All logs start with the code version, e.g.:
 
 .. code-block:: text
 
-    INFO - logger.py:225 - Code version: 614ab4a 2026-12-22 14:36:05 -0300 ... (branch main), ...
+    INFO - logger.py:225 - Code version: 7015244 2026-12-23 15:30:52 -0300 ... (branch main), ...
     WARNING - logger.py:227 - Code has uncommitted local changes: ...
 
 The secondary and tertiary runs end with their summaries:
 
 .. code-block:: text
 
-    INFO - pipeline.py:3070 - Quality (OpticalFlow): 4 good, 0 sub-optimal (round trip between 0.1 and 1.0 px).
-    INFO - pipeline.py:3101 - Summary (OpticalFlow): 4 of 4 exposures aligned, 0 without a result. Peak memory 401 MB.
-    INFO - pipeline.py:3070 - Quality (PointSources): 4 good, 0 sub-optimal (round trip between 0.1 and 1.0 px).
-    INFO - pipeline.py:3101 - Summary (PointSources): 4 of 4 exposures aligned, 0 without a result. Peak memory 459 MB.
+    INFO - pipeline.py:3257 - Quality (OpticalFlow): 4 good, 0 sub-optimal (round trip between 0.1 and 1.0 px).
+    INFO - pipeline.py:3288 - Summary (OpticalFlow): 4 of 4 exposures aligned, 0 without a result. Peak memory 401 MB.
+    INFO - pipeline.py:3257 - Quality (PointSources): 4 good, 0 sub-optimal (round trip between 0.1 and 1.0 px).
+    INFO - pipeline.py:3288 - Summary (PointSources): 4 of 4 exposures aligned, 0 without a result. Peak memory 459 MB.
 
 The primary log shows the initial guess from ``OpticalFlow``, the direct FFT fit
 that is checked against it, the result of the angle scan and the forward / reverse
@@ -117,15 +117,15 @@ removed):
 
 .. code-block:: text
 
-    INFO - pipeline.py:1015 - Initial guess for science_forward alignment (pointing 1, dither 2) from OpticalFlow: tx = -6.685, ty = -0.210, rot = 0.2424
+    INFO - pipeline.py:1052 - Initial guess for science_forward alignment (pointing 1, dither 2) from OpticalFlow: tx = -6.685, ty = -0.210, rot = 0.2424
     INFO - methods.py:7185 - Direct FFT fit for 1_dither_2_to_reference succeeded (rotation 0.3357 degrees), running the angle scan ...
     INFO - methods.py:6966 - Direct fit for 1_dither_2_to_reference agrees with the initial guess, scan sigmas narrowed to [0.600, 0.740] (9 of 126)
     ...
     INFO - methods.py:7417 - Final translation for 1_dither_2_to_reference from the trend at 0.2693 degrees: (-6.6689, -0.2284) +/- (0.0006, 0.0049) px
-    INFO - methods.py:516 - FFT alignment of 1_dither_2_to_reference succeeded in 2 min 22.1 s
+    INFO - methods.py:516 - FFT alignment of 1_dither_2_to_reference succeeded in 2 min 41.3 s
     ...
-    WARNING - pipeline.py:2654 - Alignment for pointing 1, dither 2 is sub-optimal. Round-trip distance: 0.121 px (between 0.1 and 1.0 px).
-    WARNING - pipeline.py:2654 - Alignment for pointing 1, dither 3 is sub-optimal. Round-trip distance: 0.124 px (between 0.1 and 1.0 px).
+    WARNING - pipeline.py:2786 - Alignment for pointing 1, dither 2 is sub-optimal. Round-trip distance: 0.121 px (between 0.1 and 1.0 px).
+    WARNING - pipeline.py:2786 - Alignment for pointing 1, dither 3 is sub-optimal. Round-trip distance: 0.124 px (between 0.1 and 1.0 px).
 
 The forward scan of dither 2 gives 0.2693 degrees, the reverse one -0.2823
 degrees: the two directions differ by 0.013 degrees in the rotation and by
@@ -133,20 +133,26 @@ degrees: the two directions differ by 0.013 degrees in the rotation and by
 round trip of 0.121 px, just above ``--distance_threshold`` (0.1 px). Dither 3 is
 in the same situation (0.124 px), dithers 1 and 4 are good (0.048 and 0.083 px).
 The pipeline therefore aligns dithers 2 and 3 to the good dither 1 and composes
-their results through it (see :ref:`dither alignment <dithers>`):
+their results through it (see :ref:`recovering failed alignments
+<recovering_alignments>`). The round trip of a composition is that of the whole
+chain: dither 1 -> reference and dither 2 -> dither 1 forward, then back with the
+two reverse measurements. It is larger than that of any of its pieces (0.048 px
+for dither 1, 0.056 px for the link 1 <-> 2), but at 0.090 px still below 0.1 px,
+so the composition is good and replaces the sub-optimal direct result (the same
+for dither 3, 0.088 px):
 
 .. code-block:: text
 
-    INFO - pipeline.py:1857 - Pointing 1: targeted dither alignment for dither(s) 2, 3 from clean dither(s) 1, 4.
+    INFO - pipeline.py:1984 - Pointing 1: targeted dither alignment for dither(s) 2, 3 from clean dither(s) 1, 4.
     ...
-    INFO - pipeline.py:1777 - Dither link 1 <-> 2 verified (good, round-trip displacement: 0.056 px).
-    INFO - pipeline.py:1938 - Pointing 1: dither 2 can be composed with 1 verified dither link(s): 1 -> 2.
-    INFO - pipeline.py:1777 - Dither link 1 <-> 3 verified (good, round-trip displacement: 0.059 px).
-    INFO - pipeline.py:1938 - Pointing 1: dither 3 can be composed with 1 verified dither link(s): 1 -> 3.
+    INFO - pipeline.py:1904 - Dither link 1 <-> 2 verified (good, round-trip displacement: 0.056 px).
+    INFO - pipeline.py:2065 - Pointing 1: dither 2 can be composed with 1 verified dither link(s): 1 -> 2.
+    INFO - pipeline.py:1904 - Dither link 1 <-> 3 verified (good, round-trip displacement: 0.059 px).
+    INFO - pipeline.py:2065 - Pointing 1: dither 3 can be composed with 1 verified dither link(s): 1 -> 3.
     ...
-    INFO - pipeline.py:2875 - Recovered alignment for pointing 1, dither 2 using dither 1 (2 direct measurements, good, replacing the sub-optimal direct alignment).
-    INFO - pipeline.py:2875 - Recovered alignment for pointing 1, dither 3 using dither 1 (2 direct measurements, good, replacing the sub-optimal direct alignment).
-    INFO - pipeline.py:3070 - Quality (FFT): 4 good, 0 sub-optimal (round trip between 0.1 and 1.0 px).
+    INFO - pipeline.py:3056 - Recovered alignment for pointing 1, dither 2 using dither 1 (2 direct measurements, good, round trip of the chain 0.090 px, replacing the sub-optimal direct alignment).
+    INFO - pipeline.py:3056 - Recovered alignment for pointing 1, dither 3 using dither 1 (2 direct measurements, good, round trip of the chain 0.088 px, replacing the sub-optimal direct alignment).
+    INFO - pipeline.py:3257 - Quality (FFT): 4 good, 0 sub-optimal (round trip between 0.1 and 1.0 px).
 
 Lines such as ``WARNING - Failed to estimate translation for -0.333 degrees`` come
 from the angle scan: at angles far from the minimum the FFT translation does not
@@ -161,7 +167,7 @@ The top-level log gives the method used for every exposure:
     INFO - hybrid_pipeline.py:191 - Row 2 (DATE_OBS 2018-01-10T03:19:57.000): using FFT.
     INFO - hybrid_pipeline.py:191 - Row 3 (DATE_OBS 2018-01-10T03:37:57.000): using FFT.
     INFO - hybrid_pipeline.py:722 - Hybrid summary: 4 exposures, results from FFT: 4
-    INFO - hybrid_pipeline.py:732 - Hybrid pipeline finished, total execution time (all three runs): 7 min 52.7 s
+    INFO - hybrid_pipeline.py:732 - Hybrid pipeline finished, total execution time (all three runs): 8 min 32.8 s
 
 All three methods aligned all 4 exposures with good quality (``FFT`` with dithers 2
 and 3 composed through dither 1), so the final table uses ``FFT`` everywhere and
@@ -240,8 +246,8 @@ followed by the dither 1 -> 2 (1 -> 3) alignment, with the errors of the two add
 in quadrature. The errors are 0.006-0.024 MUSE pixels in the offsets and
 0.005-0.006 degrees in the rotation. ``ROUNDTRIP_DISTANCE`` is the round trip of
 the two directions (dithers 1 and 4: 0.048 and 0.083 px), for the composed dithers
-the largest round trip of the measurements they are built from (0.056 and
-0.059 px, the dither links), so all 4 exposures are ``GOOD``. Read the table with
+the round trip of the chain (0.090 and 0.088 px), so all 4 exposures are
+``GOOD``. Read the table with
 e.g. ``astropy.table.Table.read``. See :ref:`output <output>` for the columns.
 
 The three methods agree on the translation within ~0.3 MUSE pixels (from the log
@@ -303,7 +309,7 @@ QA plots
     report of the pointing. **Top:** the 4 dithers and the reference, all on the
     grid of dither 1. **Middle:** the result, its errors, the round trip and the
     status of every dither (dithers 1 and 4 SUCCESS, dithers 2 and 3 COMPOSED from
-    dither 1; round trips 0.048-0.083 px). **Bottom:** the dither - dither tables
+    dither 1; round trips 0.048-0.090 px). **Bottom:** the dither - dither tables
     (status, x and y offsets, rotation). In the ``targeted`` dither mode only the
     pairs needed for the composition are run, dither 1 <-> 2 and 1 <-> 3 (OK); all
     others are "NOT RUN" (see :ref:`dither alignment <dithers>`).
