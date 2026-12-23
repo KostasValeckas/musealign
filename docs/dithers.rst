@@ -37,9 +37,10 @@ Consistency check and errors
 ----------------------------
 
 Every alignment (science and dither - dither) is measured in both directions. The
-forward alignment is applied to a test point and then the reverse one; the distance
-of the point from where it started is the **round trip** (0 for a perfectly
-consistent pair). It decides the quality:
+forward alignment is applied to the four corners and the centre of the frame and
+then the reverse one; the largest distance of these points from where they started
+is the **round trip** (0 for a perfectly consistent pair), the worst case over the
+whole frame. It decides the quality:
 
 * up to ``--distance_threshold`` (default 0.1 px): **good**;
 * between ``--distance_threshold`` and ``--fail_threshold`` (default 1 px):

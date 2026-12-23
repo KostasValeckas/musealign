@@ -45,10 +45,10 @@ histogram of the residual lengths against the expected Rayleigh distribution.
     :alt: PointSources QA plot
 
     ``point_sources_*.webp`` for dither 2 to the reference of the :ref:`worked
-    example <worked_example>`. 18 sources were matched, 16 accepted and 2 rejected
-    (red) by the 0.84 px threshold. **Top:** the matched sources in the reference
+    example <worked_example>`. 19 sources were matched, 15 accepted and 4 rejected
+    (red) by the 0.94 px threshold. **Top:** the matched sources in the reference
     and the input, and the measured displacements (~7 px to the left). **Bottom:**
-    the fit residuals in the frame (rms 0.37 px), as vectors with the threshold
+    the fit residuals in the frame (rms 0.41 px), as vectors with the threshold
     (dashed) and 1 sigma (dotted) circles, and the histogram of the residual
     lengths with the expected Rayleigh distribution.
 

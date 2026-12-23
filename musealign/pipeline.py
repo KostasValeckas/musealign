@@ -73,14 +73,6 @@ from scipy.ndimage import shift, rotate
 # Geometry / consistency helpers
 # ============================================================================
 
-# Points (measured from the rotation centre) at which two transformations are
-# compared in the consistency checks.
-CHECK_POINT = (100.0, 100.0)  # the single fixed point used so far
-CHECK_ON_FRAME_CORNERS = False  # True: use the 4 frame corners + centre instead.
-#                                   This measures the worst-case error over the
-#                                   whole frame (stricter on large detectors), so
-#                                   the distance threshold may need retuning.
-
 
 def _image_centre(shape):
     """
@@ -167,13 +159,16 @@ def _mean_of_directions(forward, reverse, centre):
 
 
 def _check_points(shape):
-    """(N, 2) array of test points, relative to the rotation centre."""
-    if CHECK_ON_FRAME_CORNERS:
-        hx, hy = shape[1] / 2.0, shape[0] / 2.0
-        return np.array(
-            [[-hx, -hy], [-hx, hy], [hx, -hy], [hx, hy], [0.0, 0.0]], dtype=float
-        )
-    return np.array([CHECK_POINT], dtype=float)
+    """
+    (N, 2) array of the points at which two transformations are compared in
+    the consistency checks, relative to the rotation centre: the 4 corners of
+    the frame and its centre. The checks take the largest distance, i.e. the
+    worst case over the whole frame.
+    """
+    hx, hy = shape[1] / 2.0, shape[0] / 2.0
+    return np.array(
+        [[-hx, -hy], [-hx, hy], [hx, -hy], [hx, hy], [0.0, 0.0]], dtype=float
+    )
 
 
 def _apply_params(tx, ty, rot_deg, pts):
